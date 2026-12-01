@@ -108,28 +108,26 @@ Let's make sense of the array members. The indices in the bytecode dump are a
 useful hint. We'll correlate the values in the array with the indices in the
 bytecode dump and add the missing indices: 
 
-```
 | idx | op | val |
 | --- | --- | --- |
-| 0000 | putobject | 0x7f3a3bfcb194 |
-| 0001 | operand | 0x00000005 |
-| 0002 | setlocal_WC_0 | 0x7f3a3bfca7b8 |
-| 0003 | operand | 0x00000004 |
-| 0004 | putobject | 0x7f3a3bfcb194 |
-| 0005 | operand | 0x00000007 |
-| 0006 | setlocal_WC_0 | 0x7f3a3bfca7b8 |
-| 0007 | operand | 0x00000003 |
-| 0008 | putself | 0x7f3a3bfcb1d1 |
-| 0009 | getlocal_WC_0 | 0x7f3a3bfca85c |
-| 0010 | operand | 0x00000004 |
-| 0011 | getlocal_WC_0 | 0x7f3a3bfca85c |
-| 0012 | operand | 0x00000003 |
-| 0013 | opt_plus | 0x7f3a3bfccba1 |
-| 0014 | operand | 0x56166f6991e0 |
-| 0015 | opt_send_without_block | 0x7f3a3bfca440 |
-| 0016 | operand | 0x56166f6991f0 |
-| 0017 | leave | 0x7f3a3bfcbb3b |
-```
+| 0000 | `putobject` | `0x7f3a3bfcb194` |
+| 0001 | operand | `0x00000005` |
+| 0002 | `setlocal_WC_0` | `0x7f3a3bfca7b8` |
+| 0003 | operand | `0x00000004` |
+| 0004 | `putobject` | `0x7f3a3bfcb194` |
+| 0005 | operand | `0x00000007` |
+| 0006 | `setlocal_WC_0` | `0x7f3a3bfca7b8` |
+| 0007 | operand | `0x00000003` |
+| 0008 | `putself` | `0x7f3a3bfcb1d1` |
+| 0009 | `getlocal_WC_0` | `0x7f3a3bfca85c` |
+| 0010 | operand | `0x00000004` |
+| 0011 | `getlocal_WC_0` | `0x7f3a3bfca85c` |
+| 0012 | operand | `0x00000003` |
+| 0013 | `opt_plus` | `0x7f3a3bfccba1` |
+| 0014 | operand | `0x56166f6991e0` |
+| 0015 | `opt_send_without_block` | `0x7f3a3bfca440` |
+| 0016 | operand | `0x56166f6991f0` |
+| 0017 | `leave` | `0x7f3a3bfcbb3b` |
 
 Rather than an opcode, each YARV instruction ends up being a pointer to the
 respective handler, followed by zero or more operands. The non-pointer operands
