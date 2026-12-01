@@ -4,7 +4,7 @@ This project describes a method by which arbitrary compiled
 Ruby code can be injected into a select module in order to
 alter its behavior. We'll discuss the technical background,
 code hijacking and injection techniques, `simulant` - an infector
-that's ustilizing the aforementioned techniques, and possible future
+that's utilizing the aforementioned techniques, and possible future
 research.
 
 ## Technical Background
@@ -140,7 +140,7 @@ encoding to represent integers. Fixnum representation is calculated as follows:
 represents an integer. Floats are treated similarly with the lowest bit unset.
 This allows numbers to fit within the 64 bit boundary, avoiding a need for
 separate allocation for the operand. Such encoding allows for very cheap
-comparison and type checking operations. Ruby similarly utilizies lower operand
+comparison and type checking operations. Ruby similarly utilizes lower operand
 bits to signal other types, such as booleans. In the default case when the
 operand can't fit in the 64-bit boundary, it appears as a pointer to a
 heap-allocated object and the lower 3 bits are unset.
@@ -191,7 +191,7 @@ Running node @0x7f7b9e644f30
 Success - we've performed the most basic dynamic modification of an instruction
 sequence. Similarly, we can modify the opcode handlers to redirect code
 execution to our payload. Past these surgical modifications, this method isn't
-exactly convenient though (plus `LD_PRELOAD` is lame). Code inejction becomes
+exactly convenient though (plus `LD_PRELOAD` is lame). Code injection becomes
 more interesting if our implant can effortlessly interact with the program
 we're modifying. For this, we need to dig deeper.
 
