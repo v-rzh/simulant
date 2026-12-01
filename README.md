@@ -186,19 +186,40 @@ Running node @0x7f7b9e644f30
 0x7f7bba146b3b
 13
 ```
-Success - we've performed the most basic dynamic modification of an instruction
+Success - we've performed basic dynamic modification of an instruction
 sequence. Similarly, we can modify the opcode handlers to redirect code
 execution to our payload. Past these surgical modifications, this method isn't
-exactly convenient though (plus `LD_PRELOAD` is lame). Code injection becomes
-more interesting if our implant can effortlessly interact with the program
+exactly convenient (plus `LD_PRELOAD` is lame). Code injection becomes more
+interesting if our implant can effortlessly interact with the program
 we're modifying. For this, we need to dig deeper.
 
-Before a ruby program becomes a flat array of handlers and operands, it exists
-in a shape of a linked list of 
+Ruby compiler has two front ends at the moment: the legacy bison-based parser
+and the aptly named Prism parser, which became the default with
+`version 3.4.0`. As expected, the parser is responsible for building the AST,
+but its final product is actually a doubly linked list representing the entire
+program. The base struct for the linked list is as follows:
 
+```c
+typedef struct iseq_link_element {
+    enum {
+        ISEQ_ELEMENT_ANCHOR,
+        ISEQ_ELEMENT_LABEL,
+        ISEQ_ELEMENT_INSN,
+        ISEQ_ELEMENT_ADJUST,
+        ISEQ_ELEMENT_TRACE,
+    } type;
+    struct iseq_link_element *next;
+    struct iseq_link_element *prev;
+} LINK_ELEMENT;
+```
 
-Source code -> AST -> ISEQ linked list -> flattened array
+Each type defined in the above enum has a corresponding struct which embeds
+`LINK_ELEMENT`. They are `typedef`'ed respectively as `ANCHOR`, `LABEL`, `INSN`,
+`ADJUST`, and `TRACE`.
 
+At this point the program has not gone through optimization. Moreover, the
+opcode handlers have not been resolved and operands are still symbolic. Our
+next instrumentation experiment will involve dumping the entire linked list.
 
 ## Injection Techniques
 
@@ -206,8 +227,14 @@ Source code -> AST -> ISEQ linked list -> flattened array
 
 ## `simulant`
 
-## Future Research
+## Future Research and Ideas
+* JIT-related fields of an iseq body are a convenient spot for code injection.
+  Unfortunately, not every system supports a JIT, so the method won't be as
+  portable.
+* Constructing mixins to infect objects at runtime.
+
 
 ## References
-Shaughnessy, P. (2013). Ruby under a microscope: Learning Ruby Internals through experiment. No Starch Press. 
-
+Shaughnessy, P. (2013). Ruby under a microscope: Learning Ruby Internals through experiment. No Starch Press.
+Ruby Core Team. (2024, December 25). Ruby 3.4.0 released. Ruby Programming Language. https://www.ruby-lang.org/en/news/2024/12/25/ruby-3-4-0-released/
+Ruby (Ruby Programming Language Organization). (n.d.). The ruby programming language. GitHub. Retrieved December 1, 2026, from https://github.com/ruby/ruby
