@@ -7,6 +7,7 @@
 int (*real_ruby_run_node)(void *n);
 int (*real_ruby_executable_node)(void *n, int *status);
 int (*real_ruby_init_stack)(void *addr);
+void (*real_rb_p)(VALUE v);
 
 void *G_STACK_ADDR = NULL;
 
@@ -66,6 +67,7 @@ static void dump(uint8_t *mem, size_t len)
     putchar('\n');
 }
 
+/*
 void ruby_init_stack(void *addr)
 {
     real_ruby_init_stack = dlsym(RTLD_NEXT, "ruby_init_stack");
@@ -73,11 +75,15 @@ void ruby_init_stack(void *addr)
     printf("Ruby stack: %p\n", addr);
     real_ruby_init_stack(addr);
 }
+*/
+
+#define to_fixnum(x) ((((uint64_t)x) << 1) | 1)
 
 int ruby_run_node(void *n)
 {
     real_ruby_run_node = dlsym(RTLD_NEXT, "ruby_run_node");
     real_ruby_executable_node = dlsym(RTLD_NEXT, "ruby_executable_node");
+    real_rb_p = dlsym(RTLD_NEXT, "rb_p");
     int status = 0;
     unsigned int i;
     printf("Running node @%p\n", n);
@@ -90,38 +96,16 @@ int ruby_run_node(void *n)
 
     struct rb_iseq_struct *iseq = (struct rb_iseq_struct *)n;
 
-    VALUE minus;
+    VALUE val;
     printf("[DBG] ISEQ body length: %u\n", iseq->body->iseq_size);
     printf("[DBG] ISEQ body type: %s\n", rb_iseq_type_str[iseq->body->type]);
     for (i=0; i < iseq->body->iseq_size; i++) {
-        if (i == 4)
-            minus = iseq->body->iseq_encoded[i];
+        // EXAMPLE: modify the first putobject operand
+        if (i == 1)
+            iseq->body->iseq_encoded[i] = to_fixnum(10);
 
-        if (i == 12)
-            iseq->body->iseq_encoded[i] = minus;
-
-        if (i == 18) {
-            struct RString *rbstr = (struct RString *) iseq->body->iseq_encoded[i];
-            if (RSTRING_IS_EMBEDDED(rbstr->basic.flags)) {
-            printf("Found embedded string of len %ld: %s\n",
-                   rbstr->len, rbstr->as.embed.ary);
-            } else {
-            printf("Found heap string of len %ld: %s\n",
-                   rbstr->len, rbstr->as.heap.ptr);
-            }
-            printf("Flags: %016lx\n", rbstr->basic.flags);
-            printf("Klass: %016lx\n", rbstr->basic.klass);
-            uint8_t buff[sizeof(struct RString) + 0x20];
-            build_string((struct RString*)buff, rbstr->basic.flags, rbstr->basic.klass);
-            iseq->body->iseq_encoded[i] = (VALUE)buff;
-        }
-
-        printf("%04d: %016lx\n", i, iseq->body->iseq_encoded[i]);
-        if (iseq->body->iseq_encoded[i] > 0x500000000000)
-            dump((uint8_t *)iseq->body->iseq_encoded[i], 0x10);
-        // int opcode = real_rb_vm_insn_addr2insn(iseq->body->iseq_encoded[i++]);
-        //
-        // printf("OPCODE: %08x\n", opcode);
+        val = iseq->body->iseq_encoded[i];
+        printf("0x%08lx\n", val);
     }
 
 end:

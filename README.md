@@ -40,7 +40,7 @@ rb_main(int argc, char **argv)
 The meat of the implementation lives in the `libruby.so` shared object.
 The path through `ruby_options`, among other things, turns the incoming
 source code into compiled YARV bytecode, which will be executed in
-`ruby_run_node`. We can see the compiled bytecode by passing `--dump-insn`
+`ruby_run_node`. We can see the compiled bytecode by passing `--dump=insn`
 option to the interpreter:
 
 ```
@@ -64,10 +64,140 @@ Note the `put*` and `get*` operations: YARV is a stack based virtual
 machine, so prior to invoking a method the arguments must be placed on the
 stack.
 
-Let's take a look at what the bytecode looks like before it's executed.
-To accomplish this, we can instrument `ruby` with `LD_PRELOAD` and intercept
-the call to `ruby_run_node`. The implementation lives in `ruby_preload`
+Let's take a look at the bytecode before it's executed. We can accomplish
+this by taking a look at the argument to `ruby_run_node`, which in the case
+interesting to us is of type `struct rb_iseq_struct`. (`iseq` is shorthand
+for "Instruction Sequence" - a very common term throughout the ruby source
+code). Together with the nested structs this structure gets pretty complex,
+so for brevity we'll only refer to the relevant parts. The actual "sequence"
+of instructions appears in the form of an array in
+`iseq_struct->body->iseq_encoded`.
+
+To observe the sequence, we can instrument `ruby` with `LD_PRELOAD` and
+intercept the call to `ruby_run_node`. The implementation lives in `ruby_preload`
 directory.
+
+```
+user@linux$ LD_PRELOAD=./ruby_preload/ruby_preload.so ruby test.rb
+Running node @0x7f3a204c4f30
+	node is executable
+[DBG] ISEQ body length: 18
+[DBG] ISEQ body type: ISEQ_TYPE_MAIN
+0x7f3a3bfcb194
+0x00000005
+0x7f3a3bfca7b8
+0x00000004
+0x7f3a3bfcb194
+0x00000007
+0x7f3a3bfca7b8
+0x00000003
+0x7f3a3bfcb1d1
+0x7f3a3bfca85c
+0x00000004
+0x7f3a3bfca85c
+0x00000003
+0x7f3a3bfccba1
+0x56166f6991e0
+0x7f3a3bfca440
+0x56166f6991f0
+0x7f3a3bfcbb3b
+5
+```
+
+Let's make sense of the array members. The indices in the bytecode dump are a
+useful hint. We'll correlate the values in the array with the indices in the
+bytecode dump and add the missing indices: 
+
+```
+| idx | op | val |
+| --- | --- | --- |
+| 0000 | putobject | 0x7f3a3bfcb194 |
+| 0001 | operand | 0x00000005 |
+| 0002 | setlocal_WC_0 | 0x7f3a3bfca7b8 |
+| 0003 | operand | 0x00000004 |
+| 0004 | putobject | 0x7f3a3bfcb194 |
+| 0005 | operand | 0x00000007 |
+| 0006 | setlocal_WC_0 | 0x7f3a3bfca7b8 |
+| 0007 | operand | 0x00000003 |
+| 0008 | putself | 0x7f3a3bfcb1d1 |
+| 0009 | getlocal_WC_0 | 0x7f3a3bfca85c |
+| 0010 | operand | 0x00000004 |
+| 0011 | getlocal_WC_0 | 0x7f3a3bfca85c |
+| 0012 | operand | 0x00000003 |
+| 0013 | opt_plus | 0x7f3a3bfccba1 |
+| 0014 | operand | 0x56166f6991e0 |
+| 0015 | opt_send_without_block | 0x7f3a3bfca440 |
+| 0016 | operand | 0x56166f6991f0 |
+| 0017 | leave | 0x7f3a3bfcbb3b |
+```
+
+Rather than an opcode, each YARV instruction ends up being a pointer to the
+respective handler, followed by zero or more operands. The non-pointer operands
+may cause some confusion, for instance `putobject` operands don't appear to
+correspond to the static values in the source code. Ruby uses **fixnum**
+encoding to represent integers. Fixnum representation is calculated as follows:
+`fixnum_n(n) -> 2n + 1`. The lowest bit is set to indicate that the word
+represents an integer. Floats are treated similarly with the lowest bit unset.
+This allows numbers to fit within the 64 bit boundary, avoiding a need for
+separate allocation for the operand. Such encoding allows for very cheap
+comparison and type checking operations. Ruby similarly utilizies lower operand
+bits to signal other types, such as booleans. In the default case when the
+operand can't fit in the 64-bit boundary, it appears as a pointer to a
+heap-allocated object and the lower 3 bits are unset.
+
+At this point we have enough information to dynamically modify the instruction
+sequence. Let's utilize the same `LD_PRELOAD` library to change the value of
+`a` to `10`. We'll add the following snippet to the loop iterating over the
+instruction sequence array:
+
+```c
+#define to_fixnum(x) ((((uint64_t)x) << 1) | 1)
+
+/* ... */
+
+    // EXAMPLE: modify the first putobject operand
+    if (i == 1)
+        iseq->body->iseq_encoded[i] = to_fixnum(10);
+```
+
+Re-compiling and running we get:
+
+```
+user@linux$ LD_PRELOAD=./ruby_preload/ruby_preload.so ruby test.rb
+Running node @0x7f7b9e644f30
+	node is executable
+[DBG] ISEQ body length: 18
+[DBG] ISEQ body type: ISEQ_TYPE_MAIN
+0x7f7bba146194
+0x00000015
+0x7f7bba1457b8
+0x00000004
+0x7f7bba146194
+0x00000007
+0x7f7bba1457b8
+0x00000003
+0x7f7bba1461d1
+0x7f7bba14585c
+0x00000004
+0x7f7bba14585c
+0x00000003
+0x7f7bba147ba1
+0x561026b6e1e0
+0x7f7bba145440
+0x561026b6e1f0
+0x7f7bba146b3b
+13
+```
+Success - we've performed the most basic dynamic modification of an instruction
+sequence. Similarly, we can modify the opcode handlers to redirect code
+execution to our payload. Past these surgical modifications, this method isn't
+exactly convenient though (plus `LD_PRELOAD` is lame). Code inejction becomes
+more interesting if our implant can effortlessly interact with the program
+we're modifying. For this, we need to dig deeper.
+
+Before a ruby program becomes a flat array of handlers and operands, it exists
+in a shape of a linked list of 
+
 
 Source code -> AST -> ISEQ linked list -> flattened array
 
