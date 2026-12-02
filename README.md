@@ -9,9 +9,9 @@ research.
 
 ## Technical Background
 
-To understand `simulant`, we'll need to first review the process by which a 
-ruby script becomes running code. Ruby is an interpreted, dynamically typed 
-language. At the center of its official and most common implementation is a 
+To understand `simulant`, we'll need to first review the process by which a
+ruby script becomes running code. Ruby is an interpreted, dynamically typed
+language. At the center of its official and most common implementation is a
 virtual machine called YARV - Yet Another Ruby VM (I guess YARVM doesn't
 have the same ring to it). A number of other ruby implementations exist,
 however we'll be focusing on YARV for the purposes of this project.
@@ -44,7 +44,7 @@ source code into compiled YARV bytecode, which will be executed in
 option to the interpreter:
 
 ```
-user@linux$ ruby  --dump=insns test.rb 
+user@linux$ ruby  --dump=insns test.rb
 == disasm: #<ISeq:<main>@test.rb:1 (1,0)-(3,10)> (catch: FALSE)
 local table (size: 2, argc: 0 [opts: 0, rest: -1, post: 0, block: -1, kw: -1@-1, kwrest: -1])
 [ 2] a@0        [ 1] b@1
@@ -220,6 +220,23 @@ Each type defined in the above enum has a corresponding struct which embeds
 At this point the program has not gone through optimization. Moreover, the
 opcode handlers have not been resolved and operands are still symbolic. Our
 next instrumentation experiment will involve dumping the entire linked list.
+
+Unlike the flattened iseq array, `libruby` does not expose the linked list to
+the calling binary. Getting our hands on it will require patching `libruby`
+directly. Various compilation paths converge on a function `iseq_optimize`.
+
+```c
+static int iseq_optimize(rb_iseq_t *iseq, LINK_ANCHOR *const anchor);
+```
+
+`anchor` is the linked list head, and the time of the call the list is in the
+ideal state for us to modify. Unfortunately, `iseq_optimize` symbol is never
+exported on production systems, so we'll need to do some program analysis to
+find it in the wild. To add to the complexity, since `iseq_optimize` is
+statically linked into `libruby`, classic hooking techniques such as `IFUNC`
+abuse won't work for us.
+
+## Instrumenting `libruby`
 
 ## Injection Techniques
 
