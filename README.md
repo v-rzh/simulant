@@ -235,6 +235,6 @@ next instrumentation experiment will involve dumping the entire linked list.
 
 
 ## References
-Shaughnessy, P. (2013). Ruby under a microscope: Learning Ruby Internals through experiment. No Starch Press.
-Ruby Core Team. (2024, December 25). Ruby 3.4.0 released. Ruby Programming Language. https://www.ruby-lang.org/en/news/2024/12/25/ruby-3-4-0-released/
-Ruby (Ruby Programming Language Organization). (n.d.). The ruby programming language. GitHub. Retrieved December 1, 2026, from https://github.com/ruby/ruby
+- Shaughnessy, P. (2013). Ruby under a microscope: Learning Ruby Internals through experiment. No Starch Press.
+- Ruby Core Team. (2024, December 25). Ruby 3.4.0 released. Ruby Programming Language. https://www.ruby-lang.org/en/news/2024/12/25/ruby-3-4-0-released/
+- Ruby (Ruby Programming Language Organization). (n.d.). The ruby programming language. GitHub. Retrieved December 1, 2026, from https://github.com/ruby/ruby
